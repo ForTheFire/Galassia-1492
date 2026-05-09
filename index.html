@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S.I.N.A.P.S.I. - Advanced Tactical UI</title>
+  <style>
+    :root {
+      --bg: #030508;
+      --cyan: #00f2ff;
+      --cyan-glow: rgba(0, 242, 255, 0.4);
+      --orange: #ff9d00;
+      --orange-glow: rgba(255, 157, 0, 0.4);
+      --green: #39ff14;
+      --red: #ff3131;
+      --dark-panel: rgba(2, 8, 15, 0.85);
+      --grid: rgba(0, 242, 255, 0.05);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      cursor: crosshair;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--cyan);
+      font-family: 'Courier New', Courier, monospace;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-transform: uppercase;
+    }
+
+    /* --- CRT MONITOR EFFECTS --- */
+    body::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%),
+        linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.04));
+      background-size: 100% 3px, 3px 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    body::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    header {
+      padding: 10px 25px;
+      border-bottom: 2px solid var(--cyan);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 242, 255, 0.08);
+      box-shadow: 0 0 15px var(--cyan-glow);
+      z-index: 10;
+    }
+
+    .sys-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .blinking-dot {
+      width: 10px;
+      height: 10px;
+      background: var(--red);
+      border-radius: 50%;
+      animation: blink 1s infinite;
+    }
+
+    /* --- LAYOUT PRINCIPALE --- */
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr 420px;
+      flex-grow: 1;
+      gap: 15px;
+      padding: 15px;
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .quadrant {
+      border: 1px solid rgba(0, 242, 255, 0.3);
+      background: var(--dark-panel);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8);
+    }
+
+    .quadrant-header {
+      padding: 10px;
+      background: rgba(0, 242, 255, 0.15);
+      border-bottom: 1px solid var(--cyan);
+      font-weight: bold;
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* --- SISTEMA PLANETARIO (ORBITA + PIANETA) --- */
+    .map-area {
+      flex-grow: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .system-container {
+      width: 450px;
+      height: 450px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Anelli Orbitali */
+    .orbital-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 1px dashed rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      animation: spin 120s linear infinite;
+      z-index: 1;
+    }
+
+    .orbit-label {
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg);
+      padding: 0 10px;
+      font-size: 0.7rem;
+      color: #fff;
+      opacity: 0.5;
+    }
+
+    /* Corpi Celesti */
+    .planet {
+      width: 70%;
+      height: 70%;
+      border-radius: 50%;
+      position: relative;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .earth-planet {
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 40px var(--cyan-glow), inset 0 0 40px var(--cyan-glow);
+      background: repeating-radial-gradient(circle, transparent, transparent 20px, rgba(0, 242, 255, 0.1) 21px);
+    }
+
+    .fuxing-planet {
+      border: 2px solid var(--orange);
+      box-shadow: 0 0 40px var(--orange-glow), inset 0 0 50px var(--orange-glow);
+      background: radial-gradient(circle, rgba(255, 157, 0, 0.2) 0%, transparent 80%);
+    }
+
+    /* Cartografia SVG */
+    .svg-map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .earth-land {
+      fill: rgba(0, 242, 255, 0.25);
+      stroke: var(--cyan);
+      stroke-width: 0.4;
+    }
+
+    .fuxing-land {
+      fill: rgba(255, 157, 0, 0.3);
+      stroke: var(--orange);
+      stroke-width: 0.6;
+      stroke-dasharray: 2;
+    }
+
+    /* --- HOTSPOTS (INTERATTIVITÀ) --- */
+    .hotspot-wrapper {
+      position: absolute;
+      z-index: 10;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hotspot-label {
+      font-size: 0.6rem;
+      margin-top: 5px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 2px 4px;
+      pointer-events: none;
+      border: 1px solid transparent;
+    }
+
+    /* Superficie (Cerchio) */
+    .hotspot.surface {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 10px currentColor;
+      transition: transform 0.2s;
+    }
+
+    /* Spazio Orbitale (Diamante vuoto) */
+    .hotspot.orbit {
+      width: 14px;
+      height: 14px;
+      background: transparent;
+      border: 2px solid currentColor;
+      transform: rotate(45deg);
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .hotspot-wrapper:hover .hotspot {
+      transform: scale(1.5) rotate(45deg);
+    }
+
+    .hotspot-wrapper:hover .hotspot.surface {
+      transform: scale(1.5);
+    }
+
+    .hotspot-wrapper:hover .hotspot-label {
+      border-color: currentColor;
+    }
+
+    .pulse-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      animation: radar-pulse 2s infinite;
+      pointer-events: none;
+    }
+
+    /* --- SIDEBAR --- */
+    #sidebar {
+      background: var(--dark-panel);
+      border-left: 2px solid var(--cyan);
+      border-top: 1px solid var(--cyan);
+      padding: 20px;
+      overflow-y: auto;
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+    }
+
+    .data-card {
+      border: 1px solid var(--cyan);
+      background: rgba(0, 242, 255, 0.05);
+      padding: 20px;
+      position: relative;
+      animation: glitch-in 0.3s ease-out forwards;
+    }
+
+    .data-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 20px;
+      height: 20px;
+      border-top: 3px solid var(--cyan);
+      border-left: 3px solid var(--cyan);
+    }
+
+    .data-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 20px;
+      height: 20px;
+      border-bottom: 3px solid var(--cyan);
+      border-right: 3px solid var(--cyan);
+    }
+
+    .fuxing-card {
+      border-color: var(--orange);
+      background: rgba(255, 157, 0, 0.05);
+    }
+
+    .fuxing-card::before {
+      border-color: var(--orange);
+    }
+
+    .fuxing-card::after {
+      border-color: var(--orange);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      color: #000;
+      font-weight: bold;
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+      margin-bottom: 15px;
+    }
+
+    .badge.GOV {
+      background: #00f2ff;
+    }
+
+    .badge.ECON {
+      background: #ff9d00;
+    }
+
+    .badge.SOC {
+      background: #39ff14;
+    }
+
+    h2 {
+      font-size: 1.3rem;
+      margin-bottom: 15px;
+      text-shadow: 0 0 5px currentColor;
+    }
+
+    .desc-block {
+      margin-bottom: 20px;
+    }
+
+    p {
+      text-transform: none;
+      line-height: 1.6;
+      font-size: 0.95rem;
+      margin-bottom: 5px;
+    }
+
+    .label {
+      color: var(--green);
+      font-size: 0.8rem;
+      letter-spacing: 1px;
+      border-bottom: 1px dashed var(--green);
+      margin-bottom: 8px;
+      display: inline-block;
+    }
+
+    .hist-box {
+      border-left: 4px solid var(--orange);
+      padding: 10px 15px;
+      background: rgba(255, 157, 0, 0.05);
+      margin-top: 20px;
+    }
+
+    .scan-bar {
+      width: 100%;
+      height: 2px;
+      background: var(--cyan);
+      margin: 20px 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scan-bar::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -50%;
+      width: 50%;
+      height: 100%;
+      background: #fff;
+      animation: scan 2s infinite;
+      box-shadow: 0 0 10px #fff;
+    }
+
+    /* KEYFRAMES */
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.2;
+      }
+    }
+
+    @keyframes spin {
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes spin-reverse {
+      100% {
+        transform: rotate(-360deg);
+      }
+    }
+
+    /* Per tenere dritti gli hotspot in orbita */
+    @keyframes radar-pulse {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(3);
+        opacity: 0;
+      }
+    }
+
+    @keyframes scan {
+      100% {
+        left: 100%;
+      }
+    }
+
+    @keyframes glitch-in {
+      0% {
+        clip-path: inset(100% 0 0 0);
+        opacity: 0;
+      }
+
+      50% {
+        clip-path: inset(40% 0 30% 0);
+        opacity: 0.8;
+      }
+
+      100% {
+        clip-path: inset(0 0 0 0);
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="sys-status">
+      <div class="blinking-dot"></div>
+      S.I.N.A.P.S.I. | DEEP SPACE MONITORING
+    </div>
+    <div id="clock">CALCULATING TIMESPACE...</div>
+  </header>
+
+  <main>
+    <section class="quadrant">
+      <div class="quadrant-header">
+        <span>SEC: SOL-03 [TERRA]</span>
+        <span style="color:var(--red)">CRITICAL ECOLOGICAL FAILURE</span>
+      </div>
+      <div class="map-area">
+        <div class="system-container">
+          <div class="orbital-ring">
+            <div class="orbit-label">LUNAR ORBIT TRAJECTORY</div>
+            <div class="hotspot-wrapper"
+              style="top: 15%; left: 85%; color: var(--cyan); animation: spin-reverse 120s linear infinite;"
+              onclick="loadData('guanda')">
+              <div class="hotspot orbit"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label">GUAN DA BASE</div>
+            </div>
+          </div>
+
+          <div class="planet earth-planet">
+            <svg class="svg-map" viewBox="0 0 200 200" preserveAspectRatio="none">
+              <path class="earth-land" d="M 20 40 L 40 20 L 70 25 L 85 40 L 70 70 L 50 80 L 40 70 Z" />
+              <path class="earth-land" d="M 50 80 L 75 90 L 65 140 L 50 160 L 45 120 Z" />
+              <path class="earth-land" d="M 90 30 L 160 20 L 190 40 L 180 80 L 140 90 L 110 70 L 85 40 Z" />
+              <path class="earth-land" d="M 90 75 L 120 70 L 140 95 L 120 145 L 95 130 Z" />
+              <path class="earth-land" d="M 150 120 L 180 115 L 190 140 L 160 150 Z" />
+            </svg>
+
+            <div class="hotspot-wrapper" style="top: 35%; left: 25%; color: var(--cyan);"
+              onclick="loadData('washington')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label">WASH-DC</div>
+            </div>
+            <div class="hotspot-wrapper" style="top: 25%; left: 45%; color: var(--cyan);"
+              onclick="loadData('amsterdam')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label">AMS-HUB</div>
+            </div>
+            <div class="hotspot-wrapper" style="top: 40%; left: 75%; color: var(--cyan);" onclick="loadData('pechino')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label">BEIJING</div>
+            </div>
+            <div class="hotspot-wrapper" style="top: 15%; left: 55%; color: var(--cyan);"
+              onclick="loadData('svalbard')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label">SVALBARD</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="quadrant" style="border-color: var(--orange)">
+      <div class="quadrant-header"
+        style="background: rgba(255, 157, 0, 0.15); border-color: var(--orange); color: var(--orange);">
+        <span>SEC: ALPHA-C [FU XING]</span>
+        <span>HUO EXTRACTION: ACTIVE</span>
+      </div>
+      <div class="map-area">
+        <div class="system-container">
+          <div class="orbital-ring" style="border-color: rgba(255, 157, 0, 0.3);">
+            <div class="orbit-label" style="color: var(--orange);">OUTER EXOSPHERE (NO JURISDICTION)</div>
+            <div class="hotspot-wrapper"
+              style="top: 80%; left: 10%; color: var(--orange); animation: spin-reverse 120s linear infinite;"
+              onclick="loadData('tortuga')">
+              <div class="hotspot orbit"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label" style="color: var(--orange);">TORTUGA-STATION</div>
+            </div>
+          </div>
+
+          <div class="planet fuxing-planet">
+            <svg class="svg-map" viewBox="0 0 200 200" preserveAspectRatio="none">
+              <path class="fuxing-land"
+                d="M 30 50 C 60 20, 160 30, 140 100 C 120 170, 50 180, 20 110 C 10 70, 20 60, 30 50 Z" />
+              <path class="fuxing-land" d="M 150 140 C 180 130, 190 170, 160 180 Z" />
+              <path class="fuxing-land" d="M 175 110 C 190 100, 195 120, 185 125 Z" />
+            </svg>
+
+            <div class="hotspot-wrapper" style="top: 55%; left: 45%; color: var(--orange);" onclick="loadData('huo')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label" style="color:var(--orange)">HUO PRIME</div>
+            </div>
+            <div class="hotspot-wrapper" style="top: 35%; left: 60%; color: var(--orange);" onclick="loadData('luce')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label" style="color:var(--orange)">STARLIGHT MISS.</div>
+            </div>
+            <div class="hotspot-wrapper" style="top: 75%; left: 85%; color: var(--orange);"
+              onclick="loadData('fochia')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label" style="color:var(--orange)">FOCHIA SHORES</div>
+            </div>
+            <div class="hotspot-wrapper" style="top: 70%; left: 30%; color: var(--orange);"
+              onclick="loadData('ghetto')">
+              <div class="hotspot surface"></div>
+              <div class="pulse-ring"></div>
+              <div class="hotspot-label" style="color:var(--orange)">PIONEER ZONE</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="sidebar">
+      <div id="standby-msg" style="text-align: center; margin-top: 150px; opacity: 0.4;">
+        <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          style="margin-bottom:20px;">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg><br>
+        AWAITING TARGET SELECTION<br>CLICK SURFACE OR ORBITAL NODES
+      </div>
+      <div id="data-content"></div>
+    </aside>
+  </main>
+
+  <script>
+    const database = {
+      // TERRA (Cyan Style)
+      pechino: {t: "Pechino - Centro Burocratico", c: "GOV", pl: "earth", d: "Sede del Consiglio Globale. Amministra i visti spaziali e raziona l'ossigeno vitale per le megalopoli sovrappopolate.", h: "Simile alla Madrid di Filippo II: un centro burocratico immenso e lento che governa un impero esteso ben oltre i propri confini visibili."},
+      washington: {t: "Washington - Comando Difesa", c: "ECON", pl: "earth", d: "Quartier generale del 'Ponte Spaziale'. Garantisce l'egemonia militare sulle rotte e gestisce il monopolio del Huo-dollaro.", h: "Riflette le politiche mercantilistiche coloniali: chi controlla militarmente le rotte marittime (ora spaziali) domina l'economia globale."},
+      guanda: {t: "Base Guan Da [STAZIONE LUNARE]", c: "GOV", pl: "earth", d: "Punto d'assemblaggio extra-atmosferico dei 'Galeoni del Vuoto'. La gravità ridotta permette il varo di navi immense.", h: "La nuova Palos de la Frontera o Siviglia: l'unico porto autorizzato da cui le spedizioni partono verso il Nuovo Mondo per sfuggire alla crisi."},
+      amsterdam: {t: "Amsterdam - Borsa Energetica", c: "ECON", pl: "earth", d: "Epicentro speculativo dove i futures sul minerale Huo vengono scambiati, decidendo il destino economico della Terra.", h: "La nascita della Borsa di Amsterdam (VOC) nel 1602. La ricchezza coloniale diventa capitale finanziario scambiato astrattamente."},
+      svalbard: {t: "Svalbard - Caveau Genetico", c: "SOC", pl: "earth", d: "Struttura di biopirateria. Il DNA nativo di Fu Xing viene rubato, modificato e brevettato dalle corporazioni.", h: "Lo 'Scambio Colombiano': l'appropriazione unilaterale di risorse biologiche (come patate o pomodori) per il profitto della Madrepatria."},
+
+      // FU XING (Orange Style)
+      huo: {t: "Miniera Huo Prime", c: "ECON", pl: "fuxing", d: "Gabbia estrattiva a cielo aperto. I nativi lavorano fino allo sfinimento per ripagare il 'debito' dell'ossigeno importato.", h: "La Potosí dello spazio (1545). Una montagna d'argento/Huo che divora le vite dei nativi per saziare l'avidità inesauribile dell'Impero."},
+      luce: {t: "Missione Luce Stellare", c: "SOC", pl: "fuxing", d: "Ordine ideologico terrestre. Insegna ai nativi ad abbandonare la loro spiritualità biologica in favore del dogma del profitto.", h: "Le missioni gesuite e francescane. Attività di 'civilizzazione' che spesso cancellavano l'identità indigena sottomettendola alla cultura europea."},
+      tortuga: {t: "Tortuga Station [ORBITALE]", c: "ECON", pl: "fuxing", d: "Avamposto pirata fuori giurisdizione. Rifugio per contrabbandieri di Huo e dissidenti che sfuggono al monopolio NASA.", h: "La Tortuga caraibica del XVII secolo. Una risposta illegale al severo monopolio commerciale imposto dalle corone europee."},
+      fochia: {t: "Santuari di Fochia", c: "SOC", pl: "fuxing", d: "Zone sacre sventrate. Le gemme spirituali dei nativi vengono estratte per essere vendute come gioielli pacchiani sulla Terra.", h: "Il saccheggio delle oreficerie Inca/Azteche. Manufatti di inestimabile valore religioso fusi in lingotti per finanziare guerre lontane."},
+      ghetto: {t: "Ghetto dei Pionieri", c: "GOV", pl: "fuxing", d: "Baraccopoli per i 'Senza Contratto'. Terrestri poveri e nativi sottomessi costretti a vivere sotto il controllo totale dei Governatori.", h: "Il sistema dell'Encomienda: l'affidamento di terre e uomini a un padrone assoluto che li sfrutta in condizione di semi-schiavitù."}
+    };
+
+    function loadData(id) {
+      document.getElementById('standby-msg').style.display = 'none';
+      const data = database[id];
+      const contentDiv = document.getElementById('data-content');
+      const isFuxing = data.pl === 'fuxing';
+      const themeColor = isFuxing ? 'var(--orange)' : 'var(--cyan)';
+      const cardClass = isFuxing ? 'data-card fuxing-card' : 'data-card';
+
+      // Riproduci animazione Glitch ricaricando il DOM
+      contentDiv.innerHTML = '';
+      setTimeout(() => {
+        contentDiv.innerHTML = `
+                <div class="${cardClass}">
+                    <span class="badge ${data.c}">${data.c} CLASSIFICATION</span>
+                    <h2 style="color: ${themeColor}">${data.t}</h2>
+                    
+                    <div class="desc-block">
+                        <span class="label">STATUS REPORT 2030:</span>
+                        <p>${data.d}</p>
+                    </div>
+
+                    <div class="scan-bar" style="background: ${themeColor};"></div>
+
+                    <div class="hist-box" style="border-color: ${themeColor}; background: ${isFuxing ? 'rgba(255,157,0,0.05)' : 'rgba(0,242,255,0.05)'}">
+                        <span class="label" style="color: ${themeColor};">ANALOGIA STORICA (1492 - XVI SECOLO):</span>
+                        <p>${data.h}</p>
+                    </div>
+
+                    <div style="margin-top: 15px; font-size: 0.6rem; opacity: 0.5;">
+                        > SECURE_LINK_ESTABLISHED<br>
+                        > DECRYPTION_KEY: VALID<br>
+                        > TIMESTAMP: ${new Date().toISOString()}
+                    </div>
+                </div>
+            `;
+      }, 50); // Piccolo ritardo per resettare l'animazione CSS
+    }
+
+    // Orologio dinamico Header
+    setInterval(() => {
+      const now = new Date();
+      document.getElementById('clock').innerText = `LOCAL TIME: ${now.toLocaleTimeString()} | 12.05.2030`;
+    }, 1000);
+  </script>
+
+</body>
+
+</html>
